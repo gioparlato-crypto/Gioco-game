@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Giacomo Banana Surf</title>
+<style>
+  body { margin:0; background:#87CEEB; overflow:hidden; }
+  canvas { display:block; margin:0 auto; background:#87CEEB; }
+</style>
+</head>
+<body>
+<canvas id="gameCanvas" width="800" height="400"></canvas>
+
+<script>
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+
+// Caricamento immagini
+const imgGiacomo = new Image();
+imgGiacomo.src = "https://i.ibb.co/j3Pkr7R/giacomo-costume.png"; // Omino in costume
+
+const imgBanana = new Image();
+imgBanana.src = "https://i.ibb.co/zHwJc3B/banana.png";
+
+const imgTassa = new Image();
+imgTassa.src = "https://i.ibb.co/2M6MRw2/tassa.png";
+
+const imgOrologio = new Image();
+imgOrologio.src = "https://i.ibb.co/kGZNmQH/orologio.png";
+
+const imgRagazza = new Image();
+imgRagazza.src = "https://i.ibb.co/dQtjvPX/ragazza.png";
+
+const imgSurf = new Image();
+imgSurf.src = "https://i.ibb.co/n7B9p8p/surf.png";
+
+// Musica di sottofondo
+const music = new Audio("https://www.bensound.com/bensound-music/bensound-funkyelement.mp3");
+music.loop = true;
+music.volume = 0.5;
+music.play();
+
+// Suoni
+const soundBacio = new Audio("https://www.soundjay.com/human/kiss-1.wav");
+const soundBanana = new Audio("https://www.soundjay.com/button/button-4.wav");
+const soundYeah = new Audio("https://www.soundjay.com/human/yeah-1.wav");
+
+// Giocatore
+let player = { x:50, y:300, width:40, height:60, vy:0, jumpPower:-10, grounded:false, lives:3 };
+
+// Ostacoli, banane, ecc.
+let bananas = [];
+let tasse = [];
+let orologi = [];
+let piattaforme = [];
+let ragazza = { x: 1500, y: 280, width: 40, height: 60, taken:false };
+let surf = { x: 2500, y: 300, width: 60, height: 60 };
+
+// Genera piattaforme
+for (let i=300; i<2500; i+=300) {
+  piattaforme.push({ x:i, y: 250, width: 100, height: 20 });
+}
+
+// Genera banane
+for (let i=200; i<2500; i+=350) {
+  bananas.push({ x:i, y: Math.random()*200+150, width:30, height:30, taken:false });
+}
+
+// Genera tasse
+for (let i=400; i<2500; i+=500) {
+  tasse.push({ x:i, y:300, width:40, height:60 });
+}
+
+// Genera orologi
+for (let i=600; i<2500; i+=450) {
+  orologi.push({ x:i, y:280, width:50, height:50 });
+}
+
+// Controlli
+let keys = {};
+document.addEventListener("keydown", e => keys[e.code]=true);
+document.addEventListener("keyup", e => keys[e.code]=false);
+
+let cameraX = 0;
+let gameOver = false;
+
+function update() {
+  if (!gameOver) {
+    // Movimento orizzontale
+    if (keys["ArrowRight"]) player.x += 4;
+    if (keys["ArrowLeft"]) player.x -= 4;
+
+    // Salto
+    if (keys["ArrowUp"] && player.grounded) {
+      player.vy = player.jumpPower;
+      player.grounded = false;
+    }
+
+    // Gravità
+    player.vy += 0.5;
+    player.y += player.vy;
+
+    // Suolo
+    if (player.y + player.height > 360) {
+      player.y = 360 - player.height;
+      player.vy = 0;
+      player.grounded = true;
+    }
+
+    // Collisioni piattaforme
+    player.grounded = false;
+    piattaforme.forEach(p => {
+      if (player.x + player.width > p.x && player.x < p.x+p.width &&
+          player.y + player.height > p.y && player.y + player.height < p.y+20 &&
+          player.vy >= 0) {
+        player.y = p.y - player.height;
+        player.vy = 0;
+        player.grounded = true;
+      }
+    });
+
+    // Banane
+    bananas.forEach(b => {
+      if (!b.taken && collision(player,b)) {
+        b.taken = true;
+        player.lives++;
+        soundBanana.play();
+      }
+    });
+
+    // Tasse
+    tasse.forEach(t => {
+      if (collision(player,t)) {
+        gameOver = true;
+        alert("Game over: ti è finita una banana tra le chiappe!");
+      }
+    });
+
+    // Orologi
+    orologi.forEach(o => {
+      if (collision(player,o)) {
+        player.lives--;
+        if (player.lives <= 0) {
+          gameOver = true;
+          alert("Game over: ti è finita una banana tra le chiappe!");
+        }
+      }
+    });
+
+    // Ragazza
+    if (!ragazza.taken && collision(player,ragazza)) {
+      ragazza.taken = true;
+      soundBacio.play();
+    }
+
+    // Surf - vittoria
+    if (collision(player,surf)) {
+      soundYeah.play();
+      alert("Hai raggiunto la spiaggia! Yeah!");
+      gameOver = true;
+    }
+
+    // Scorrimento camera
+    cameraX = player.x - 100;
+  }
+}
+
+function draw() {
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+
+  // Sfondo
+  ctx.fillStyle = "#87CEEB";
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+
+  // Nuvole semplici
+  ctx.fillStyle = "white";
+  ctx.beginPath(); ctx.arc(100-cameraX*0.5,80,30,0,Math.PI*2); ctx.arc(130-cameraX*0.5,80,30,0,Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(400-cameraX*0.5,100,25,0,Math.PI*2); ctx.arc(430-cameraX*0.5,100,25,0,Math.PI*2); ctx.fill();
+
+  ctx.save();
+  ctx.translate(-cameraX,0);
+
+  // Piattaforme
+  ctx.fillStyle = "green";
+  piattaforme.forEach(p => ctx.fillRect(p.x,p.y,p.width,p.height));
+
+  // Banane
+  bananas.forEach(b => {
+    if (!b.taken) ctx.drawImage(imgBanana,b.x,b.y,b.width,b.height);
+  });
+
+  // Tasse
+  tasse.forEach(t => ctx.drawImage(imgTassa,t.x,t.y,t.width,t.height));
+
+  // Orologi
+  orologi.forEach(o => ctx.drawImage(imgOrologio,o.x,o.y,o.width,o.height));
+
+  // Ragazza
+  if (!ragazza.taken) ctx.drawImage(imgRagazza,ragazza.x,ragazza.y,ragazza.width,ragazza.height);
+
+  // Surf
+  ctx.drawImage(imgSurf,surf.x,surf.y,surf.width,surf.height);
+
+  // Giocatore
+  ctx.drawImage(imgGiacomo,player.x,player.y,player.width,player.height);
+
+  ctx.restore();
+
+  // HUD
+  ctx.fillStyle = "black";
+  ctx.font = "20px Arial";
+  ctx.fillText("Vite: " + player.lives, 10, 20);
+}
+
+function collision(a,b) {
+  return a.x < b.x+b.width &&
+         a.x+a.width > b.x &&
+         a.y < b.y+b.height &&
+         a.y+a.height > b.y;
+}
+
+function gameLoop() {
+  update();
+  draw();
+  requestAnimationFrame(gameLoop);
+}
+
+gameLoop();
+</script>
+</body>
+</html>
